@@ -1,9 +1,9 @@
 # REAArchive — 纯净压缩
 
 > 一个**不联网、不检查更新、无广告、无遥测**的 Windows 压缩/解压软件。
-> 归档能力来自随包的 **7-Zip 25.01** 引擎（LGPL）；界面、交互、安全防护为本项目原创实现。
+> 采用**多引擎进程内架构**：在保留随包 **7-Zip 25.01**（LGPL）的基础上，整合 **增强版 .NET 9 原生 ZIP**、**RARLAB UnRAR64 7.11** 与 **libarchive 3.5.2 + libzstd 1.5.7**；界面、交互、安全防护为本项目原创实现。
 
-[![engine](https://img.shields.io/badge/engine-7--Zip%2025.01%20x64-informational)]() [![license](https://img.shields.io/badge/license-MIT%20(app)%20%2B%20LGPL%20(7--Zip)-yellow)]()
+[![version](https://img.shields.io/badge/version-v1.2.0-brightgreen)]() [![engine](https://img.shields.io/badge/engines-7--Zip%20%7C%20NativeZIP%20%7C%20UnRAR64%20%7C%20libarchive%2Fzstd-informational)]() [![license](https://img.shields.io/badge/license-MIT%20(app)%20%2B%20LGPL%2FBSD%2FUnRAR-yellow)]()
 
 ## 为什么做它
 
@@ -13,24 +13,35 @@
 - 不打包更新器，不检查新版本
 - 不内置广告位与推广入口
 - 不写自启项、不收集遥测
+- 零 NuGet 依赖，源码离线可构建
 
-归档能力使用 **7-Zip 官方引擎**（LGPL，随包分发），界面与交互全部自行实现。
+归档能力采用**进程内多引擎路由 + 7-Zip 全格式兜底**，界面与交互全部自行实现。
+
+## 多引擎架构（v1.2.0）
+
+| 引擎 | 负责范围 | 优势 | 兜底策略 |
+|---|---|---|---|
+| **NativeZIP (.NET 9)** | 无加密标准 ZIP（List / Extract / Test / Create / Add / Delete） | 进程内零子进程、精确字节进度、**UTF-8 / GB18030 自动探测防乱码**、支持读写 ZIP 注释 | 加密 ZIP / 分卷 / Deflate64 等特殊算法自动无缝回退 7-Zip |
+| **UnRAR64 7.11 (API v9)** | RAR / RAR5（含加密头、固实、分卷） | RARLAB 官方原生 DLL、**密码走 `UCM_NEEDPASSWORDW` 纯内存回调（不经命令行）**、实时字节进度 | DLL 不可用时自动回退 7-Zip |
+| **libzstd 1.5.7 + .NET Tar** | `.zst` 单文件 / `.tar.zst`（`.tzst`）归档 | 多线程流式高速压缩与解压、零临时文件管道、魔数 `28 B5 2F FD` 识别 | — |
+| **libarchive 3.5.2** | 无加密 TAR / ISO 列表与流式解压 | 进程内原生 C 结构化读取、`hdrcharset=UTF-8` 完美支持中文/日文/Emoji | 加密或不支持过滤器自动回退 7-Zip |
+| **7-Zip 25.01 (x64)** | `.7z` 主力 + 加密 ZIP / 分卷 / GZ / BZ2 / XZ / WIM 兜底 | 全格式兼容与高压缩比保障 | — |
 
 
 ## 功能
 
 | 类别 | 内容 |
 |---|---|
-| **打开/浏览** | 7z / zip / rar（只读）/ tar / gz / tgz / bz2 / xz / iso / wim；目录树双击进入、路径栏回上级、按列排序、搜索过滤 |
+| **打开/浏览** | 7z / zip / rar（RAR & RAR5 只读）/ **zst / tar.zst / tzst** / tar / gz / tgz / bz2 / xz / iso / wim；目录树双击进入、路径栏回上级、按列排序、搜索过滤 |
 | **解压** | 解压到…（目标目录、覆盖/跳过/重命名、密码）、解压到当前文件夹、只解选中项、完成后打开文件夹 |
-| **压缩** | 新建 7z/zip/tar/gz/bz2/xz；压缩级别 0/1/5/7/9；密码；7z 连文件名加密；分卷大小；向已有归档**追加**；**删除**归档内条目 |
-| **校验** | 完整性测试（7z t）、CRC 列显示 |
+| **压缩** | 新建 7z / zip / **tar.zst / zst** / tar / gz / bz2 / xz；压缩级别 0/1/5/7/9；密码；7z 连文件名加密；分卷大小；ZIP 注释；向已有归档**追加**；**删除**归档内条目 |
+| **校验** | 完整性测试（进程内原生校验 / 7z t）、CRC 列显示 |
 | **密码破译** | 忘记自己归档的密码时，**本机离线**用字典 / 掩码 / 增量三种策略找回；zip 走进程内校验（约 50 万次/秒），其他格式走 7z 子进程预言机（约 15 次/秒）；找到后可一键用于解压 |
 | **安全** | 解压前拦截目录穿越（`..\`、绝对路径、NTFS ADS）、非法字符消毒、>240 字符长路径 `\\?\`、密码不落日志 |
-| **性能** | 全部异步、可取消；解压走原生 7-Zip 引擎；大归档列表虚拟化、不阻塞 UI |
+| **性能** | 全部异步、可取消；无加密 ZIP / RAR / ZSTD / TAR.ZST / TAR / ISO 走进程内原生引擎，7z 走原生 7-Zip 引擎；大归档列表虚拟化、不阻塞 UI |
 | **界面** | 深色主题全部自绘（工具栏 / 输入框 / 下拉 / 复选 / 进度条 / 列表），26px 行高、悬停行、选中竖条、表头排序列、文件类型图标、空态插画；图标为 GDI+ 手绘，不加载任何图片资源 |
 | **命令行** | `REAArchive.exe <archive>` 打开；`-e <archive> <dest>` 解压后退出；`-l <archive>` 列表输出（供自动化） |
-| **外壳** | 右键菜单（HKCU，可逆，默认不装——本次已装）：解压到当前文件夹 / 解压到同名文件夹 / 解压到… / 打开 / 测试；文件与文件夹右键：压缩为 7z / 压缩为 ZIP / 添加到压缩包…；文件夹空白处右键：压缩此文件夹；另注册 `REAArchive.Archive` ProgID 进"打开方式" |
+| **外壳** | 右键菜单（HKCU，可逆，支持含 `.zst` / `.tzst` 在内 12 种扩展名）：解压到当前文件夹 / 解压到同名文件夹 / 解压到… / 打开 / 测试；文件与文件夹右键：压缩为 7z / 压缩为 ZIP / 添加到压缩包…；文件夹空白处右键：压缩此文件夹；另注册 `REAArchive.Archive` ProgID 进"打开方式" |
 
 ![右键菜单](docs/images/explorer-menu.png)
 
@@ -91,9 +102,9 @@ REAArchive.exe --shell-status               # 只读：安装状态与键清单
 
 **明确不做**（不是缺陷）：云盘/分享、会员、广告、更新检查、遥测、皮肤商店、AI 功能。
 
-## 验证与性能（实测，2026-11-20）
+## 验证与性能（实测，2026-11-30）
 
-- 构建：`dotnet build -c Release` → **0 警告 0 错误**；引擎自测 **PASS 327 / FAIL 0 / SKIP 0**（含 56 条密码破译用例）。
+- 构建：`dotnet build -c Release` → **0 警告 0 错误**；引擎自测 **PASS 350 / FAIL 0 / SKIP 0**（含 56 条密码破译用例 + 23 条多引擎进程内专项用例）。
 - 独立验收：**40 PASS / 1 WARN / 0 FAIL**（41 项，97.6%），摘要见 [`docs/VERIFICATION.md`](docs/VERIFICATION.md)。
 - 视觉验收（本地脚本 `qa/visual-check.ps1`，真启动 + 逐屏截图，不上传仓库）：**5/5**（空态 / 打开归档 / 破译对话框 ×2 入口 / 新建对话框）。
 - 破译端到端（本地脚本 `qa/recovery-e2e.ps1`，真加密包 + 真鼠标点击）：**7/7**，4 次尝试命中 `abc123`。
@@ -113,12 +124,11 @@ REAArchive.exe --shell-status               # 只读：安装状态与键清单
 **纯净性（硬验）**：源码网络 API（HttpClient/WebRequest/Socket…）**0 命中**；二进制 ASCII+UTF-16 双扫无广告/更新域名（仅 .NET apphost 的标准 `aka.ms` 失败提示与 WinForms 的 `DoubleClick` 事件名）；GUI+CLI+7z 三进程 30 秒观察 **TCP/UDP 均 0**；无任何自启项；右键菜单 4 个 HKCU 键安装后可一键卸载、**0 残留**。
 **安全**：5 种目录穿越载荷（`../`、`..\`、嵌套、Unix/盘符绝对路径）全部拒绝且目标外 0 泄漏；1GB 零字节（6551× 压缩比）正常解压；密码不落日志/设置/CLI 输出。
 
-**已知限制**（如实）：RAR 只能读不能建（7-Zip 免费版限制）；CLI 只有 `-l/-e`（无压缩命令，压缩走 GUI）；分卷拆分未做功能实测；密码会短暂出现在本机 7z 进程命令行；BZip2 头不含原始大小（`TotalSize=0` 按未知处理）；**10 万条目 GUI 冷启动 5.21s**（进程启动占 ~2.4s）；密码破译对非 zip 格式只有 ~15 次/秒（7z 密钥派生本身的开销，不是实现问题），zip 的 AES-256 也因 1000 轮 PBKDF2 明显慢于 ZipCrypto。
+**已知限制**（如实）：RAR 只能解压不能创建（RAR 压缩算法属 RARLAB 闭源专利，所有开源内核均仅支持解压）；CLI 只有 `-l/-e`（无压缩命令，压缩走 GUI）；分卷拆分未做完整功能实测；RAR/RAR5 密码已走 `UnRAR64` 纯内存回调不经命令行，但回退 7-Zip 子进程（如加密 7z / 加密 ZIP）时密码仍会短暂出现在本机 7z 进程命令行；BZip2 头不含原始大小（`TotalSize=0` 按未知处理）；**10 万条目 GUI 冷启动 5.21s**（进程启动占 ~2.4s）；密码破译对非 zip 格式只有 ~15 次/秒（7z 密钥派生本身的开销，不是实现问题），zip 的 AES-256 也因 1000 轮 PBKDF2 明显慢于 ZipCrypto。
 
 ## 安装（单文件 exe，一键启动）
 
-**最简：双击 `dist\REAArchive.exe`** —— 单文件、自包含（目标机不需要装 .NET），内嵌 7-Zip 引擎，
-首次运行会释放到 `%LOCALAPPDATA%\REAArchive\engine\<hash>\`（约 2.4MB，之后复用）。
+**最简：直接从 [Releases](https://github.com/Kaede-Ayaki/reaarchive/releases/latest) 下载或双击 `dist\REAArchive.exe`** —— 单文件、自包含（约 51MB，目标机不需要装 .NET），内嵌 7-Zip 25.01 / UnRAR64 7.11 / libzstd 1.5.7 引擎，首次运行按 SHA-256 自动释放到 `%LOCALAPPDATA%\REAArchive\engine\` 后复用。
 
 **推荐（安装 + 快捷方式 + 右键菜单一条命令）**：
 
@@ -165,11 +175,14 @@ pwsh scripts/build.ps1 -Publish -SelfContained   # 自包含（体积大，但�
 ```
 reaarchive/
 ├─ src/REAArchive/
-│  ├─ Archive/          引擎（7-Zip 子进程封装、列表解析、路径防护、格式识别、密码破译）
+│  ├─ Archive/          多引擎层（ArchiveService 路由、NativeZipEngine、UnRarEngine、LibArchiveEngine、7-Zip 封装、PathGuard、格式识别、密码破译）
 │  ├─ Ui/               界面（主窗口、信息条、破译对话框、主题、设置、右键菜单）
-│  ├─ Resources/7z/     随包 7-Zip 25.01 引擎 + LGPL 许可原文
+│  ├─ Resources/
+│  │  ├─ 7z/            随包 7-Zip 25.01 引擎 + LGPL 许可原文
+│  │  ├─ unrar/         随包 RARLAB UnRAR64.dll (7.11) + 许可原文
+│  │  └─ zstd/          随包 Meta libzstd.dll (1.5.7) + BSD 许可原文
 │  └─ REAArchive.csproj
-├─ tests/EngineTests/   引擎自测（六格式/中文/万文件/取消/穿越/错误口令/密码破译）
+├─ tests/EngineTests/   引擎自测（多引擎矩阵/六格式/中文/万文件/取消/穿越/错误口令/密码破译，共 350 项）
 ├─ qa/                  验收脚本（视觉截图、破译端到端、独立 QA 记录）
 ├─ scripts/build.ps1    构建与发布
 └─ docs/                契约、架构、验证记录
@@ -179,4 +192,7 @@ reaarchive/
 
 - 本程序源码：MIT（见 `LICENSE`）。
 - 随包 `7z.exe` / `7z.dll`：GNU LGPL v2.1+，原样分发，见 `Resources/7z/License.txt` 与 `README-ENGINE.txt`。
-- 7-Zip 是 Igor Pavlov 的商标，本项目与 7-Zip 官方无隶属关系。
+- 随包 `UnRAR64.dll`：RARLAB UnRAR 开源免费许可，原样分发，见 `Resources/unrar/license.txt`。
+- 随包 `libzstd.dll`：BSD-3-Clause（Meta Zstandard），原样分发，见 `Resources/zstd/LICENSE`。
+- `libarchive`：BSD-2-Clause（复用 Windows 系统自带 `archiveint.dll` 或可选随包 `archive.dll`）。
+- 7-Zip 是 Igor Pavlov 的商标，WinRAR / UnRAR 是 win.rar GmbH / RARLAB 的商标，本项目与上述官方均无隶属关系。
