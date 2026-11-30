@@ -32,6 +32,8 @@ public sealed class ArchiveService : IArchiveService
     {
         ArchiveFormat.SevenZip,
         ArchiveFormat.Zip,
+        ArchiveFormat.TarZstd,
+        ArchiveFormat.Zstd,
         ArchiveFormat.Tar,
         ArchiveFormat.GZip,
         ArchiveFormat.BZip2,
@@ -44,27 +46,74 @@ public sealed class ArchiveService : IArchiveService
     private static readonly Regex VolumeSuffixRx = new(@"^\.\d{3}$", RegexOptions.Compiled);
 
     private readonly SevenZipEngine _engine;
+    private readonly NativeZipEngine _nativeZip;
+    private readonly UnRarEngine _unrar;
+    private readonly LibArchiveEngine _libArchive;
 
-    public ArchiveService(string? engineDir = null) => _engine = new SevenZipEngine(engineDir);
+    public ArchiveService(string? engineDir = null)
+    {
+        _engine = new SevenZipEngine(engineDir);
+        _nativeZip = new NativeZipEngine();
+        _unrar = new UnRarEngine(engineDir);
+        _libArchive = new LibArchiveEngine(engineDir);
+    }
 
     // ── IArchiveService ────────────────────────────────────────────────────────
 
-    public string EngineVersion => _engine.Version;
+    public string EngineVersion
+    {
+        get
+        {
+            var parts = new List<string>(4) { _engine.Version, _nativeZip.Version };
+            if (_unrar.Available) parts.Add(_unrar.Version);
+            if (_libArchive.LibArchiveAvailable || _libArchive.ZstdAvailable) parts.Add(_libArchive.Version);
+            return string.Join(" + ", parts);
+        }
+    }
 
-    public bool EngineAvailable => _engine.Available;
+    public bool EngineAvailable => _engine.Available || _unrar.Available || _libArchive.ZstdAvailable;
 
     public IReadOnlyList<ArchiveFormat> CreatableFormats => Creatable;
 
     /// <summary>实际使用的 7z.exe 路径（找不到为空串），便于“关于/诊断”页展示。</summary>
     public string EnginePath => _engine.ExePath ?? "";
 
+    /// <summary>扩展原生引擎诊断状态（便于测试与关于页展示）。</summary>
+    public bool UnRarAvailable => _unrar.Available;
+    public bool ZstdAvailable => _libArchive.ZstdAvailable;
+    public bool LibArchiveAvailable => _libArchive.LibArchiveAvailable;
+
     public ArchiveFormat DetectFormat(string path) => FormatDetector.Detect(path);
 
     public async Task<ListResult> ListAsync(string archivePath, string? password, CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
-        string exe = RequireEngine();
         string archive = RequireArchiveFile(archivePath);
+        ArchiveFormat detected = DetectFormat(archive);
+
+        // 多引擎进程内快速路由（保留 7-Zip 作为全格式兜底）
+        if (detected is ArchiveFormat.Zstd or ArchiveFormat.TarZstd)
+            return await _libArchive.ListZstdAsync(archive, detected, EngineVersion, ct).ConfigureAwait(false);
+
+        if (detected == ArchiveFormat.Rar && _unrar.Available)
+        {
+            ListResult? rarRes = await _unrar.TryListAsync(archive, password, EngineVersion, ct).ConfigureAwait(false);
+            if (rarRes is not null) return rarRes;
+        }
+
+        if (detected == ArchiveFormat.Zip && string.IsNullOrEmpty(password))
+        {
+            ListResult? zipRes = await _nativeZip.TryListAsync(archive, EngineVersion, ct).ConfigureAwait(false);
+            if (zipRes is not null) return zipRes;
+        }
+
+        if (detected is ArchiveFormat.Tar or ArchiveFormat.Iso && string.IsNullOrEmpty(password) && _libArchive.LibArchiveAvailable)
+        {
+            ListResult? laRes = await _libArchive.TryListLibArchiveAsync(archive, detected, EngineVersion, ct).ConfigureAwait(false);
+            if (laRes is not null) return laRes;
+        }
+
+        string exe = RequireEngine();
 
         var parser = new SevenZipListParser();
         var args = new List<string>
@@ -113,11 +162,36 @@ public sealed class ArchiveService : IArchiveService
     {
         ArgumentNullException.ThrowIfNull(options);
         var sw = Stopwatch.StartNew();
-        string exe = RequireEngine();
         string archive = RequireArchiveFile(archivePath);
 
         if (string.IsNullOrWhiteSpace(options.Destination))
             throw new ArchiveException("未指定解压目标目录。");
+
+        ArchiveFormat detected = DetectFormat(archive);
+
+        // 多引擎进程内路由
+        if (detected is ArchiveFormat.Zstd or ArchiveFormat.TarZstd)
+            return await _libArchive.ExtractZstdAsync(archive, detected, options, progress, ct).ConfigureAwait(false);
+
+        if (detected == ArchiveFormat.Rar && _unrar.Available)
+        {
+            ExtractResult? rarRes = await _unrar.TryExtractAsync(archive, options, progress, ct).ConfigureAwait(false);
+            if (rarRes is not null) return rarRes;
+        }
+
+        if (detected == ArchiveFormat.Zip && string.IsNullOrEmpty(options.Password))
+        {
+            ExtractResult? zipRes = await _nativeZip.TryExtractAsync(archive, options, progress, ct).ConfigureAwait(false);
+            if (zipRes is not null) return zipRes;
+        }
+
+        if (detected is ArchiveFormat.Tar or ArchiveFormat.Iso && string.IsNullOrEmpty(options.Password) && _libArchive.LibArchiveAvailable)
+        {
+            ExtractResult? laRes = await _libArchive.TryExtractLibArchiveAsync(archive, detected, options, progress, ct).ConfigureAwait(false);
+            if (laRes is not null) return laRes;
+        }
+
+        string exe = RequireEngine();
 
         string dest = Path.GetFullPath(options.Destination.Trim());
         if (File.Exists(dest))
@@ -285,11 +359,24 @@ public sealed class ArchiveService : IArchiveService
     {
         ArgumentNullException.ThrowIfNull(options);
         var sw = Stopwatch.StartNew();
-        string exe = RequireEngine();
 
         ArchiveFormat format = options.Format;
         if (!Creatable.Contains(format))
             throw new ArchiveException($"不支持创建 {FormatUtil.FormatName(format)} 格式。");
+
+        if (string.IsNullOrWhiteSpace(options.ArchivePath))
+            throw new ArchiveException("未指定新归档的保存路径。");
+
+        if (format is ArchiveFormat.Zstd or ArchiveFormat.TarZstd)
+            return await _libArchive.CreateZstdAsync(options, progress, ct).ConfigureAwait(false);
+
+        if (NativeZipEngine.CanHandleCreate(options))
+        {
+            ExtractResult? zipRes = await _nativeZip.TryCreateAsync(options, progress, ct).ConfigureAwait(false);
+            if (zipRes is not null) return zipRes;
+        }
+
+        string exe = RequireEngine();
 
         ValidatePasswordForFormat(format, options.Password);
 
@@ -419,7 +506,14 @@ public sealed class ArchiveService : IArchiveService
         if (!File.Exists(archive))
             throw new ArchiveException($"归档不存在，请先新建：{archive}");
 
-        ValidatePasswordForFormat(DetectFormat(archive), options.Password);
+        ArchiveFormat detected = DetectFormat(archive);
+        if (detected == ArchiveFormat.Zip && NativeZipEngine.CanHandleMutate(archive, options.Password))
+        {
+            ExtractResult? zipRes = await _nativeZip.TryAddAsync(options, progress, ct).ConfigureAwait(false);
+            if (zipRes is not null) return zipRes;
+        }
+
+        ValidatePasswordForFormat(detected, options.Password);
 
         var warnings = new ConcurrentBag<string>();
         List<string> sources = ValidateSources(options.Sources);
@@ -509,6 +603,12 @@ public sealed class ArchiveService : IArchiveService
         if (requested.Count == 0)
             return new DeleteResult { Removed = 0, Elapsed = sw.Elapsed };
 
+        if (DetectFormat(archive) == ArchiveFormat.Zip && NativeZipEngine.CanHandleMutate(archive, password))
+        {
+            DeleteResult? zipDel = await _nativeZip.TryDeleteAsync(archive, requested, password, progress, ct).ConfigureAwait(false);
+            if (zipDel is not null) return zipDel;
+        }
+
         ListResult listing = await ListAsync(archive, password, ct).ConfigureAwait(false);
 
         int matched = 0;
@@ -574,8 +674,25 @@ public sealed class ArchiveService : IArchiveService
         CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
-        string exe = RequireEngine();
         string archive = RequireArchiveFile(archivePath);
+        ArchiveFormat detected = DetectFormat(archive);
+
+        if (detected is ArchiveFormat.Zstd or ArchiveFormat.TarZstd)
+            return await _libArchive.TestZstdAsync(archive, detected, progress, ct).ConfigureAwait(false);
+
+        if (detected == ArchiveFormat.Rar && _unrar.Available)
+        {
+            bool? rarOk = await _unrar.TryTestAsync(archive, password, progress, ct).ConfigureAwait(false);
+            if (rarOk.HasValue) return rarOk.Value;
+        }
+
+        if (detected == ArchiveFormat.Zip && string.IsNullOrEmpty(password))
+        {
+            bool? zipOk = await _nativeZip.TryTestAsync(archive, password, progress, ct).ConfigureAwait(false);
+            if (zipOk.HasValue) return zipOk.Value;
+        }
+
+        string exe = RequireEngine();
 
         var args = new List<string> { "t", "-bsp1", "-bb1", "-sccUTF-8", PasswordArg(password), archive };
 

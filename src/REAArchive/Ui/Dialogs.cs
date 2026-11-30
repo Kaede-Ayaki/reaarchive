@@ -382,7 +382,7 @@ internal sealed class ExtractDialog : ThemedForm
 
     public static string StripArchiveExtensions(string fileName)
     {
-        string[] known = { ".7z", ".zip", ".rar", ".tar", ".tgz", ".gz", ".bz2", ".tbz2", ".xz", ".txz", ".iso", ".wim", ".cab", ".001" };
+        string[] known = { ".7z", ".zip", ".rar", ".tar", ".tgz", ".gz", ".bz2", ".tbz2", ".xz", ".txz", ".zst", ".zstd", ".tzst", ".iso", ".wim", ".cab", ".001" };
         var name = fileName;
         bool changed = true;
         while (changed)
@@ -411,6 +411,8 @@ internal sealed class CreateDialog : ThemedForm
     {
         ("7Z 归档 (*.7z)", ArchiveFormat.SevenZip, ".7z"),
         ("ZIP 归档 (*.zip)", ArchiveFormat.Zip, ".zip"),
+        ("TAR.ZST 高速归档 (*.tar.zst)", ArchiveFormat.TarZstd, ".tar.zst"),
+        ("ZSTD 单文件 (*.zst)", ArchiveFormat.Zstd, ".zst"),
         ("TAR 归档 (*.tar)", ArchiveFormat.Tar, ".tar"),
         ("GZIP 压缩 (*.gz)", ArchiveFormat.GZip, ".gz"),
         ("BZIP2 压缩 (*.bz2)", ArchiveFormat.BZip2, ".bz2"),

@@ -1125,7 +1125,7 @@ public sealed class MainForm : Form, IListViewRowSource
         using var dialog = new OpenFileDialog
         {
             Title = "打开归档",
-            Filter = "支持的归档|*.7z;*.zip;*.tar;*.gz;*.tgz;*.bz2;*.tbz2;*.xz;*.txz;*.rar;*.iso;*.wim;*.cab|所有文件 (*.*)|*.*",
+            Filter = "支持的归档|*.7z;*.zip;*.tar;*.gz;*.tgz;*.bz2;*.tbz2;*.xz;*.txz;*.zst;*.zstd;*.tzst;*.rar;*.iso;*.wim;*.cab|所有文件 (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = false,
             InitialDirectory = string.IsNullOrEmpty(_archivePath)

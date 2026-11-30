@@ -15,6 +15,7 @@ internal static class FormatDetector
     private static readonly byte[] SigZipLocal = { 0x50, 0x4B, 0x03, 0x04 };          // "PK\x03\x04"
     private static readonly byte[] SigZipEmpty = { 0x50, 0x4B, 0x05, 0x06 };          // "PK\x05\x06"
     private static readonly byte[] SigWim = { 0x4D, 0x53, 0x57, 0x49, 0x4D, 0x00, 0x00, 0x00 }; // "MSWIM\0\0\0"
+    private static readonly byte[] SigZstd = { 0x28, 0xB5, 0x2F, 0xFD };              // Zstandard frame magic
 
     public static ArchiveFormat Detect(string path)
     {
@@ -32,6 +33,12 @@ internal static class FormatDetector
         }
 
         // 双扩展名先判
+        if (name.EndsWith(".tar.zst", StringComparison.Ordinal) || name.EndsWith(".tar.zstd", StringComparison.Ordinal)
+            || name.EndsWith(".tzst", StringComparison.Ordinal))
+        {
+            return ArchiveFormat.TarZstd;
+        }
+
         if (name.EndsWith(".tar.gz", StringComparison.Ordinal) || name.EndsWith(".tar.bz2", StringComparison.Ordinal)
             || name.EndsWith(".tar.xz", StringComparison.Ordinal))
         {
@@ -59,6 +66,8 @@ internal static class FormatDetector
         ".rar" or ".r00" => ArchiveFormat.Rar,
         ".iso" => ArchiveFormat.Iso,
         ".wim" or ".esd" or ".swm" => ArchiveFormat.Wim,
+        ".zst" or ".zstd" => ArchiveFormat.Zstd,
+        ".tzst" => ArchiveFormat.TarZstd,
         _ => ArchiveFormat.Unknown,
     };
 
@@ -80,6 +89,7 @@ internal static class FormatDetector
             if (StartsWith(h, SigBzip2)) return ArchiveFormat.BZip2;
             if (StartsWith(h, SigXz)) return ArchiveFormat.Xz;
             if (StartsWith(h, SigWim)) return ArchiveFormat.Wim;
+            if (StartsWith(h, SigZstd)) return ArchiveFormat.Zstd;
 
             // tar: "ustar" 位于偏移 257
             if (h.Length >= 262 && h.Slice(257, 5).SequenceEqual("ustar"u8)) return ArchiveFormat.Tar;

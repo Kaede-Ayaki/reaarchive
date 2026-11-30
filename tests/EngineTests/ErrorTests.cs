@@ -19,9 +19,9 @@ internal static class ErrorTests
             svc.EngineVersion.StartsWith("7-Zip", StringComparison.Ordinal) && svc.EngineVersion.Contains("25.01"),
             svc.EngineVersion);
         Harness.Check("引擎: 7z.exe 存在", File.Exists(svc.EnginePath), svc.EnginePath);
-        Harness.CheckEqual("引擎: CreatableFormats 六种", 6, svc.CreatableFormats.Count);
-        Harness.Check("引擎: CreatableFormats 含 7z/zip/tar/gz/bz2/xz",
-            new[] { ArchiveFormat.SevenZip, ArchiveFormat.Zip, ArchiveFormat.Tar, ArchiveFormat.GZip, ArchiveFormat.BZip2, ArchiveFormat.Xz }
+        Harness.CheckEqual("引擎: CreatableFormats 八种（含 TarZstd/Zstd）", 8, svc.CreatableFormats.Count);
+        Harness.Check("引擎: CreatableFormats 含 7z/zip/tar.zst/zst/tar/gz/bz2/xz",
+            new[] { ArchiveFormat.SevenZip, ArchiveFormat.Zip, ArchiveFormat.TarZstd, ArchiveFormat.Zstd, ArchiveFormat.Tar, ArchiveFormat.GZip, ArchiveFormat.BZip2, ArchiveFormat.Xz }
                 .All(f => svc.CreatableFormats.Contains(f)));
     }
 

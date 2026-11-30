@@ -13,7 +13,7 @@ internal static class ShellIntegration
 {
     public static readonly string[] ArchiveExtensions =
     {
-        ".7z", ".zip", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".iso", ".wim",
+        ".7z", ".zip", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".zst", ".tzst", ".iso", ".wim",
     };
 
     public const string ProgId = "REAArchive.Archive";

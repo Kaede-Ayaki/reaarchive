@@ -37,6 +37,7 @@ internal static class Program
         var groups = new List<(string Name, Func<Task> Run)>
         {
             ("引擎信息", () => { ErrorTests.EngineInfo(svc); return Task.CompletedTask; }),
+            ("多引擎矩阵", () => MultiEngineTests.RunAsync(svc)),
             ("六格式矩阵", () => FormatTests.RunAsync(svc)),
             ("深目录与长路径", () => ContentTests.DeepAndLongPathAsync(svc)),
             ("大文件 200MB", () => ContentTests.BigFileAsync(svc)),

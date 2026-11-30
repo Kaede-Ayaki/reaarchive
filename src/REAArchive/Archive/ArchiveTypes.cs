@@ -20,6 +20,8 @@ public enum ArchiveFormat
     Rar,
     Iso,
     Wim,
+    Zstd,
+    TarZstd,
 }
 
 public enum OverwritePolicy
@@ -212,6 +214,8 @@ public static class FormatUtil
         ArchiveFormat.Rar => "RAR",
         ArchiveFormat.Iso => "ISO",
         ArchiveFormat.Wim => "WIM",
+        ArchiveFormat.Zstd => "ZSTD",
+        ArchiveFormat.TarZstd => "TAR.ZST",
         _ => "未知",
     };
 
@@ -223,6 +227,8 @@ public static class FormatUtil
         ArchiveFormat.GZip => ".gz",
         ArchiveFormat.BZip2 => ".bz2",
         ArchiveFormat.Xz => ".xz",
+        ArchiveFormat.Zstd => ".zst",
+        ArchiveFormat.TarZstd => ".tar.zst",
         _ => ".archive",
     };
 }

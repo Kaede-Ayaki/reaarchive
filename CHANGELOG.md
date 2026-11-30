@@ -2,6 +2,25 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [1.2.0] - 2026-11-30
+
+多引擎进程内升级：在保留随包 7-Zip 25.01 的基础上，整合增强版 .NET 原生 ZIP、`UnRAR64.dll` 与 `libarchive + libzstd`，并新增 `.zst` / `.tar.zst` 完整支持。仍然不联网、不检查更新、无广告、无遥测、零 NuGet。
+
+### Added
+
+- **增强版 .NET 原生 ZIP 进程内引擎 (`NativeZipEngine`)**：
+  - 无加密标准 Store/Deflate 非分卷 ZIP 直接走主进程内极速 List / Extract / Test / Create / Add / Delete，零子进程开销、精确字节进度与即时取消。
+  - 自动探测 UTF-8 / GB18030 中文文件名（解决无 UTF-8 标志的老式 Windows ZIP 乱码）。
+  - 支持写入与回读 ZIP 注释（`Comment`）；遇到加密/分卷/特殊算法时自动无缝回退 7-Zip。
+- **RARLAB 官方 `UnRAR64.dll` 进程内引擎 (`UnRarEngine`)**：
+  - 随包内嵌官方 UnRAR64 7.11（API v9），通过 P/Invoke 进程内支持 RAR / RAR5（含加密头、固实、分卷）的列表、解压与校验。
+  - 密码经 `UCM_NEEDPASSWORDW` 纯内存回调传递，彻底避免经过进程命令行；支持实时字节进度与即时取消。
+- **`libarchive + libzstd` 进程内引擎 (`LibArchiveEngine`)**：
+  - 随包内嵌 `libzstd 1.5.7`（BSD-3），结合 .NET 9 原生 `System.Formats.Tar`，零临时文件完整支持 **`.zst`** 与 **`.tar.zst` / `.tzst`** 的创建（多线程）、列表、解压与校验，并新增魔数 `28 B5 2F FD` 格式探测。
+  - 接入 `libarchive 3.5.2`（`hdrcharset=UTF-8`）实现无加密 TAR / ISO 的进程内无乱码列表与流式解压。
+- **UI 与右键扩展**：新建对话框新增 `TAR.ZST` / `ZSTD` 格式，文件过滤器与 HKCU 右键菜单同步支持 `.zst` / `.tzst`。
+- **多引擎专项自测 (`MultiEngineTests`)**：新增 23 项多引擎验证用例，全量自测 **PASS 350 / FAIL 0 / SKIP 0**。
+
 ## [1.1.0] - 2026-11-20
 
 界面重做 + 新增密码破译。仍然不联网、不检查更新、无广告、无遥测。

@@ -12,28 +12,32 @@
     <Product>REAArchive</Product>
     <AssemblyTitle>REAArchive — 纯净压缩</AssemblyTitle>
     <Company>REA</Company>
-    <Version>1.1.0</Version>
-    <FileVersion>1.1.0.0</FileVersion>
-    <Copyright>MIT (本程序) / 7-Zip 引擎 LGPL</Copyright>
+    <Version>1.2.0</Version>
+    <FileVersion>1.2.0.0</FileVersion>
+    <Copyright>MIT (本程序) / 7-Zip LGPL / UnRAR / libzstd BSD</Copyright>
     <!-- 不联网、无更新器：下面两个开关本身就是"不检查更新"的声明 -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>CA1416</NoWarn>
   </PropertyGroup>
 
   <!--
-    7-Zip 引擎（LGPL v2.1+，许可原文见 Resources/7z/License.txt）有两种分发形态：
-      1) 开发/目录构建：作为普通文件拷到输出目录 Resources\7z\  （便于调试与替换引擎）
-      2) 单文件发布  ：编译进程序集（EmbeddedResource），首次运行释放到
-                       %LOCALAPPDATA%\REAArchive\engine\<hash>\ 再由 SevenZipEngine 使用
-   单文件发布时不再输出散文件，保证"一个 exe 就能跑"。
+    多引擎原生组件分发：
+      1) 7-Zip 25.01 (LGPL v2.1+)      : Resources\7z\7z.exe, 7z.dll
+      2) RARLAB UnRAR64 (Freeware/开源): Resources\unrar\UnRAR64.dll
+      3) Meta libzstd 1.5 (BSD-3)      : Resources\zstd\libzstd.dll
+      4) libarchive                    : 优先 Resources\libarchive\archive.dll，回退系统 archiveint.dll
+    单文件发布时全部作为 EmbeddedResource 内嵌，首次使用按 SHA256 自动释放到 %LOCALAPPDATA%\REAArchive\engine\。
   -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\7z\7z.exe" LogicalName="REAArchive.engine.7z.exe" />
     <EmbeddedResource Include="Resources\7z\7z.dll" LogicalName="REAArchive.engine.7z.dll" />
+    <EmbeddedResource Include="Resources\unrar\UnRAR64.dll" LogicalName="REAArchive.engine.UnRAR64.dll" Condition="Exists('Resources\unrar\UnRAR64.dll')" />
+    <EmbeddedResource Include="Resources\zstd\libzstd.dll" LogicalName="REAArchive.engine.libzstd.dll" Condition="Exists('Resources\zstd\libzstd.dll')" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(PublishSingleFile)' != 'true'">
@@ -41,6 +45,10 @@
     <None Include="Resources\7z\7z.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Resources\7z\License.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Resources\7z\README-ENGINE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources\unrar\UnRAR64.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Resources\unrar\UnRAR64.dll')" />
+    <None Include="Resources\unrar\license.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Resources\unrar\license.txt')" />
+    <None Include="Resources\zstd\libzstd.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Resources\zstd\libzstd.dll')" />
+    <None Include="Resources\zstd\LICENSE" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Resources\zstd\LICENSE')" />
   </ItemGroup>
 
 </Project>

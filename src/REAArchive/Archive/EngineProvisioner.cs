@@ -59,6 +59,29 @@ internal static class EngineProvisioner
         }
     }
 
+    /// <summary>
+    /// 释放单个内嵌扩展原生库（如 UnRAR64.dll / libzstd.dll）到 %LOCALAPPDATA%\REAArchive\engine\addons\<hash>\。
+    /// </summary>
+    public static string? TryEnsureAddon(string resourceName, string fileName)
+    {
+        lock (Gate)
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            byte[]? data = ReadResource(asm, resourceName);
+            if (data is null) return null;
+
+            string tag = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant()[..8];
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "REAArchive", "engine", "addons", tag);
+            string dest = Path.Combine(dir, fileName);
+
+            Directory.CreateDirectory(dir);
+            WriteIfChanged(dest, data);
+            return dest;
+        }
+    }
+
     private static byte[]? ReadResource(Assembly asm, string name)
     {
         using Stream? s = asm.GetManifestResourceStream(name);
